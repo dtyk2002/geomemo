@@ -4,13 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>지리 메모</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff5c2e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&display=swap">
 <style>
 :root{--bg:#fff;--ink:#1b1f24;--mute:#6b7280;--line:#e5e7eb;--acc:#ff5c2e;--me:#1a73e8;--card:#fff}
 @media(prefers-color-scheme:dark){:root{--bg:#15181c;--ink:#eef0f2;--mute:#9aa3ad;--line:#2c3138;--card:#1e2227}}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;overflow:clip;position:fixed;inset:0;width:100%}
 #map{position:absolute;inset:0}
 .top{position:absolute;z-index:500;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:8px;align-items:center;pointer-events:none}
 .top>*{pointer-events:auto}
@@ -22,8 +26,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .primary{background:var(--acc);color:#fff;font-weight:700}
 .bottom{position:absolute;z-index:500;left:10px;right:10px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .bottom .primary{min-height:56px;padding:0 24px;font-size:17px}
-.panel{position:absolute;z-index:600;top:0;right:0;bottom:0;width:min(380px,100%);background:var(--bg);box-shadow:-4px 0 20px #0004;transform:translateX(105%);transition:transform .25s;display:flex;flex-direction:column}
-.panel.open{transform:none}
+.panel{position:absolute;z-index:600;top:0;right:0;bottom:0;width:min(380px,100%);background:var(--bg);box-shadow:-4px 0 20px #0004;transform:translateX(105%);visibility:hidden;transition:transform .25s,visibility 0s .25s;display:flex;flex-direction:column}
+.panel.open{transform:none;visibility:visible;transition:transform .25s}
 .ph{display:flex;align-items:center;gap:8px;padding:max(12px,env(safe-area-inset-top)) 12px 8px}
 .ph h2{margin:0;font-size:20px;flex:1}
 .ph button{box-shadow:none;border:1px solid var(--line)}
@@ -39,7 +43,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .pfoot button{box-shadow:none;border:1px solid var(--line);flex:1}
 .modal{position:fixed;inset:0;z-index:900;background:#0007;display:none;align-items:flex-end;justify-content:center}
 .modal.open{display:flex}
-.sheet{background:var(--bg);width:min(520px,100%);border-radius:18px 18px 0 0;padding:18px 18px max(18px,env(safe-area-inset-bottom));display:grid;gap:10px}
+.sheet{background:var(--bg);width:min(520px,100%);max-height:100%;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px 18px max(18px,env(safe-area-inset-bottom));display:grid;gap:10px}
 @media(min-width:600px){.modal{align-items:center}.sheet{border-radius:18px}}
 .sheet h3{margin:0;font-size:20px}
 .sheet label{font-size:13px;color:var(--mute);display:grid;gap:4px}
@@ -47,6 +51,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .sheet textarea{min-height:90px;resize:vertical}
 .where{font-size:13px;color:var(--mute)}
 .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:600px){.sheet{padding-inline:max(18px,env(safe-area-inset-left))}.sheet .row .sp{display:none}.sheet .row button{flex:1}}
+.sheet input,.sheet textarea{width:100%}
 .row button{box-shadow:none;border:1px solid var(--line)}
 .danger{color:#d93025}
 .cats{display:flex;gap:6px;flex-wrap:wrap}
@@ -65,6 +71,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .toast button{min-height:34px;background:transparent;color:var(--acc);box-shadow:none;font-weight:700;padding:0 8px}
 .leaflet-popup-content{font:14px/1.5 "Noto Sans KR",system-ui,sans-serif}
 .leaflet-popup-content b{font-size:16px}
+.pact{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pact a.nv{flex-basis:100%;background:#03c75a;border-color:#03c75a;color:#fff!important}.pact a{flex:1;text-align:center;padding:8px 10px;border-radius:8px;border:1px solid #ccc;text-decoration:none;color:#1b1f24;font-weight:600;white-space:nowrap}.pact a.rv{background:#ffe600;border-color:#e0c800}
 @media(prefers-reduced-motion:reduce){.panel{transition:none}}
 </style>
 </head>
@@ -182,7 +189,7 @@ function popupHtml(m) {
   const d = me ? `<br><small>지금 위치에서 ${bearing(me, m)}쪽 ${fmtD(dist(me, m))}</small>` : '';
   return `<b>${esc(m.title)}</b> <small>· ${esc(catOf(m.cat)[1])}</small>${m.note ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(m.note)}</div>` : ''}
     <small style="color:#888">${esc(m.addr || '')}${m.addr ? '<br>' : ''}${fmtT(m.t)}</small>${d}
-    <div style="margin-top:6px"><a href="#" data-edit="${esc(m.id)}">수정</a></div>`;
+    <div class="pact"><a class="nv" href="https://map.naver.com/p?c=${m.lng},${m.lat},18,0,0,0,dh" target="_blank" rel="noopener">네이버 지도</a><a class="rv" href="https://map.kakao.com/link/roadview/${m.lat},${m.lng}" target="_blank" rel="noopener">카카오 거리뷰</a><a href="#" data-edit="${esc(m.id)}">수정</a></div>`;
 }
 function renderMarkers() {
   layer.clearLayers(); markers.clear();
@@ -352,6 +359,7 @@ function toast(msg, undo) {
   clearTimeout(tTimer); tTimer = setTimeout(() => $('toast').classList.remove('on'), undo ? 6000 : 2500);
 }
 
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 renderMarkers(); renderList();
 if (memos.length && !me) map.fitBounds(L.latLngBounds(memos.map(m => [m.lat, m.lng])).pad(.3), { maxZoom: 17 });
 }
