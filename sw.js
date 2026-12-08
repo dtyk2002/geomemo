@@ -1,5 +1,5 @@
 // 지리 메모 오프라인 캐시: 앱 화면은 저장해 두고, 지도 그림은 인터넷에서 받아옴
-const CACHE = 'geomemo-v2';
+const CACHE = 'geomemo-v3';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
 self.addEventListener('install', e => {

@@ -2,16 +2,16 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>지리 메모</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#ff5c2e">
+<meta name="theme-color" content="#111111">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&display=swap">
 <style>
-:root{--bg:#fff;--ink:#1b1f24;--mute:#6b7280;--line:#e5e7eb;--acc:#ff5c2e;--me:#1a73e8;--card:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#15181c;--ink:#eef0f2;--mute:#9aa3ad;--line:#2c3138;--card:#1e2227}}
+:root{--bg:#fff;--ink:#1b1f24;--mute:#6b7280;--line:#e5e7eb;--acc:#111;--acc-ink:#fff;--me:#1a73e8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--ink:#eef0f2;--mute:#9aa3ad;--line:#2c3138;--card:#1e2227;--acc:#f2f2f2;--acc-ink:#111}}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;overflow:clip;position:fixed;inset:0;width:100%}
 #map{position:absolute;inset:0}
@@ -23,7 +23,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 .sp{flex:1}
 button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--card);color:var(--ink);box-shadow:0 2px 10px #0003}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--me);outline-offset:2px}
-.primary{background:var(--acc);color:#fff;font-weight:700}
+.primary{background:var(--acc);color:var(--acc-ink);font-weight:700}
 .bottom{position:absolute;z-index:500;left:10px;right:10px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .bottom .primary{min-height:56px;padding:0 24px;font-size:17px}
 .panel{position:absolute;z-index:600;top:0;right:0;bottom:0;width:min(380px,100%);background:var(--bg);box-shadow:-4px 0 20px #0004;transform:translateX(105%);visibility:hidden;transition:transform .25s,visibility 0s .25s;display:flex;flex-direction:column}
@@ -49,6 +49,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .sheet label{font-size:13px;color:var(--mute);display:grid;gap:4px}
 .sheet input,.sheet textarea,.sheet select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 .sheet textarea{min-height:90px;resize:vertical}
+.sheet .row{position:sticky;bottom:calc(-1 * max(18px,env(safe-area-inset-bottom)));background:var(--bg);padding:8px 0 max(4px,env(safe-area-inset-bottom));margin-bottom:calc(-1 * max(18px,env(safe-area-inset-bottom)))}
+@media(max-height:560px){.sheet{gap:6px;padding-top:12px}.sheet h3{font-size:17px}.sheet textarea{min-height:56px}}
 .where{font-size:13px;color:var(--mute)}
 .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 @media(max-width:600px){.sheet{padding-inline:max(18px,env(safe-area-inset-left))}.sheet .row .sp{display:none}.sheet .row button{flex:1}}
@@ -68,7 +70,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .quizbar .row button{background:transparent;color:inherit;border-color:#fff5;min-height:38px}
 .toast{position:fixed;z-index:2100;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:none;gap:12px;align-items:center;max-width:calc(100% - 20px)}
 .toast.on{display:flex}
-.toast button{min-height:34px;background:transparent;color:var(--acc);box-shadow:none;font-weight:700;padding:0 8px}
+.toast button{min-height:34px;background:transparent;color:inherit;text-decoration:underline;box-shadow:none;font-weight:700;padding:0 8px}
 .pop{font:14px/1.5 "Noto Sans KR",system-ui,sans-serif;color:#1b1f24;background:#fff;border-radius:12px;padding:12px 14px;width:min(260px,80vw);box-shadow:0 4px 16px #0004}
 .pop b{font-size:16px}
 .lp .leaflet-popup-content-wrapper{padding:0;background:transparent;box-shadow:none}.lp .leaflet-popup-content{margin:0}
@@ -135,7 +137,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 const NAVER_CLIENT_ID = '';
 
 const KEY = 'geoMemo.v1';
-const CATS = [['place','장소','#ff5c2e'],['food','음식','#e8a400'],['road','길·교통','#1a73e8'],['nature','자연','#2e9e5b'],['etc','기타','#7b61ff']];
+const CATS = [['place','장소','#222222'],['food','음식','#e8a400'],['road','길·교통','#1a73e8'],['nature','자연','#2e9e5b'],['etc','기타','#7b61ff']];
 const catOf = id => CATS.find(c => c[0] === id) || CATS[4];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -325,6 +327,11 @@ function openForm(m, ll) {
   $('fTitle').focus();
 }
 const closeForm = () => $('modal').classList.remove('open');
+// 자판이 올라오면 메모 창을 자판 위로 올리기 (자판이 화면을 줄이지 않는 휴대폰용)
+if (window.visualViewport) {
+  const fitKb = () => { const vv = visualViewport, kb = Math.max(0, innerHeight - vv.height - vv.offsetTop); $('modal').style.paddingBottom = kb > 40 ? kb + 'px' : ''; };
+  visualViewport.addEventListener('resize', fitKb); visualViewport.addEventListener('scroll', fitKb);
+}
 $('fCancel').onclick = closeForm;
 $('modal').addEventListener('click', e => { if (e.target === $('modal')) closeForm(); });
 $('form').addEventListener('submit', e => {
