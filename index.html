@@ -266,12 +266,20 @@ else $('status').textContent = '이 브라우저는 위치를 지원하지 않�
 // 마커
 let markers = new Map();
 const pinHtml = m => { const c = catOf(m.cat); return `<div class="pin" style="background:${c[2]}"><span>${esc(c[1][0])}</span></div>`; };
+// 네이버 지도 앱 자동차 길안내: 도착지 = 메모 위치. 앱이 없으면 네이버 지도 웹으로.
+function naverNav(m) {
+  const web = `https://map.naver.com/p?c=${m.lng},${m.lat},18,0,0,0,dh`;
+  const q = `dlat=${m.lat}&dlng=${m.lng}&dname=${encodeURIComponent(m.title)}&appname=io.github.dtyk2002.geomemo`;
+  if (/Android/i.test(navigator.userAgent)) return `intent://navigation?${q}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(web)};end`;
+  if (/iPhone|iPad/i.test(navigator.userAgent)) return `nmap://navigation?${q}`;
+  return web;
+}
 function popupEl(m) {
   const el = document.createElement('div'); el.className = 'pop';
   const d = me ? `<br><small>지금 위치에서 ${bearing(me, m)}쪽 ${fmtD(dist(me, m))}</small>` : '';
   el.innerHTML = `<b>${esc(m.title)}</b> <small>· ${esc(catOf(m.cat)[1])}</small>${m.note ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(m.note)}</div>` : ''}
     <small style="color:#888">${esc(m.addr || '')}${m.addr ? '<br>' : ''}${fmtT(m.t)}</small>${d}
-    <div class="pact"><a class="nv" href="https://map.naver.com/p?c=${m.lng},${m.lat},18,0,0,0,dh" target="_blank" rel="noopener">네이버 지도</a><a class="rv" href="https://map.kakao.com/link/roadview/${m.lat},${m.lng}" target="_blank" rel="noopener">카카오 거리뷰</a><a href="#" class="ed">수정</a></div>`;
+    <div class="pact"><a class="nv" href="${esc(naverNav(m))}"${/Android|iPhone|iPad/i.test(navigator.userAgent) ? '' : ' target="_blank" rel="noopener"'}>네이버 길안내 (자동차)</a><a class="rv" href="https://map.kakao.com/link/roadview/${m.lat},${m.lng}" target="_blank" rel="noopener">카카오 거리뷰</a><a href="#" class="ed">수정</a></div>`;
   el.querySelector('.ed').onclick = ev => { ev.preventDefault(); M.closePopup(); openForm(m); };
   return el;
 }
