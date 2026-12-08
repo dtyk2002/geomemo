@@ -8,7 +8,6 @@
 <meta name="theme-color" content="#ff5c2e">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&display=swap">
 <style>
 :root{--bg:#fff;--ink:#1b1f24;--mute:#6b7280;--line:#e5e7eb;--acc:#ff5c2e;--me:#1a73e8;--card:#fff}
@@ -18,6 +17,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #map{position:absolute;inset:0}
 .top{position:absolute;z-index:500;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:8px;align-items:center;pointer-events:none}
 .top>*{pointer-events:auto}
+.top button{white-space:nowrap;padding:0 12px}
 .brand{background:var(--card);border-radius:12px;padding:8px 14px;font-weight:700;box-shadow:0 2px 10px #0003}
 .brand small{display:block;font-weight:400;color:var(--mute);font-size:13px}
 .sp{flex:1}
@@ -41,7 +41,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .empty{color:var(--mute);padding:24px 8px;text-align:center}
 .pfoot{display:flex;gap:8px;padding:10px 12px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);flex-wrap:wrap}
 .pfoot button{box-shadow:none;border:1px solid var(--line);flex:1}
-.modal{position:fixed;inset:0;z-index:900;background:#0007;display:none;align-items:flex-end;justify-content:center}
+.modal{position:fixed;inset:0;z-index:2000;background:#0007;display:none;align-items:flex-end;justify-content:center}
 .modal.open{display:flex}
 .sheet{background:var(--bg);width:min(520px,100%);max-height:100%;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px 18px max(18px,env(safe-area-inset-bottom));display:grid;gap:10px}
 @media(min-width:600px){.modal{align-items:center}.sheet{border-radius:18px}}
@@ -66,11 +66,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .quizbar b{font-size:18px}
 .quizbar .q2{font-size:14px;opacity:.8}
 .quizbar .row button{background:transparent;color:inherit;border-color:#fff5;min-height:38px}
-.toast{position:fixed;z-index:950;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:none;gap:12px;align-items:center;max-width:calc(100% - 20px)}
+.toast{position:fixed;z-index:2100;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:none;gap:12px;align-items:center;max-width:calc(100% - 20px)}
 .toast.on{display:flex}
 .toast button{min-height:34px;background:transparent;color:var(--acc);box-shadow:none;font-weight:700;padding:0 8px}
-.leaflet-popup-content{font:14px/1.5 "Noto Sans KR",system-ui,sans-serif}
-.leaflet-popup-content b{font-size:16px}
+.pop{font:14px/1.5 "Noto Sans KR",system-ui,sans-serif;color:#1b1f24;background:#fff;border-radius:12px;padding:12px 14px;width:min(260px,80vw);box-shadow:0 4px 16px #0004}
+.pop b{font-size:16px}
+.lp .leaflet-popup-content-wrapper{padding:0;background:transparent;box-shadow:none}.lp .leaflet-popup-content{margin:0}
+.dot{width:16px;height:16px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px #0006}
 .pact{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pact a.nv{flex-basis:100%;background:#03c75a;border-color:#03c75a;color:#fff!important}.pact a{flex:1;text-align:center;padding:8px 10px;border-radius:8px;border:1px solid #ccc;text-decoration:none;color:#1b1f24;font-weight:600;white-space:nowrap}.pact a.rv{background:#ffe600;border-color:#e0c800}
 @media(prefers-reduced-motion:reduce){.panel{transition:none}}
 </style>
@@ -126,43 +128,97 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
 <div class="toast" id="toast"><span id="tMsg"></span><button id="tUndo">되돌리기</button></div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
+// ▼ 네이버 클라우드 Maps에서 받은 Client ID를 여기에 넣으면 네이버 지도가 바탕 지도가 됩니다.
+//   비워 두거나 인증이 실패하면 OpenStreetMap 지도로 자동 전환됩니다.
+const NAVER_CLIENT_ID = '';
+
 const KEY = 'geoMemo.v1';
 const CATS = [['place','장소','#ff5c2e'],['food','음식','#e8a400'],['road','길·교통','#1a73e8'],['nature','자연','#2e9e5b'],['etc','기타','#7b61ff']];
 const catOf = id => CATS.find(c => c[0] === id) || CATS[4];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const loadJS = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+const loadCSS = href => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); };
 
 let memos = [];
 try { memos = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { memos = []; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(memos)); } catch (e) { toast('저장 공간에 쓸 수 없어요'); } };
 
-const map = L.map('map', { zoomControl: false }).setView([37.5665, 126.978], 16);
-L.control.zoom({ position: 'bottomright' }).addTo(map);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
-
-// 내 위치
-let me = null, meMarker = null, meCircle = null, firstFix = true;
-function onPos(p) {
-  me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
-  const ll = [me.lat, me.lng];
-  if (!meMarker) {
-    meMarker = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [18, 18] }), zIndexOffset: 1000 }).addTo(map);
-    meCircle = L.circle(ll, { radius: me.acc, color: '#1a73e8', weight: 1, fillOpacity: .08 }).addTo(map);
-  } else { meMarker.setLatLng(ll); meCircle.setLatLng(ll).setRadius(me.acc); }
-  $('status').textContent = `정확도 약 ${Math.round(me.acc)}m`;
-  if (firstFix) { map.setView(ll, 17); firstFix = false; }
-  renderList();
+// ───── 지도 어댑터: 네이버 지도 / OpenStreetMap(Leaflet) 같은 방식으로 쓰기 ─────
+function naverAdapter() {
+  const N = naver.maps, P = (p) => new N.LatLng(p.lat, p.lng);
+  const map = new N.Map('map', { center: new N.LatLng(37.5665, 126.978), zoom: 16, zoomControl: true,
+    zoomControlOptions: { position: N.Position.RIGHT_BOTTOM, style: N.ZoomControlStyle.SMALL }, scaleControl: false, mapDataControl: false, logoControlOptions: { position: N.Position.BOTTOM_LEFT } });
+  const iw = new N.InfoWindow({ content: '', borderWidth: 0, backgroundColor: 'transparent', anchorSize: new N.Size(14, 10), anchorColor: '#fff', pixelOffset: new N.Point(0, -6) });
+  const ll = e => ({ lat: e.coord.lat(), lng: e.coord.lng() });
+  return {
+    name: 'naver',
+    setView: (p, z) => { map.setCenter(P(p)); map.setZoom(z); },
+    flyTo: (p, z) => map.morph(P(p), z),
+    fit: (pts, maxZ) => {
+      if (pts.length === 1) return map.morph(P(pts[0]), maxZ);
+      const b = new N.LatLngBounds(P(pts[0]), P(pts[0])); pts.forEach(p => b.extend(P(p)));
+      map.fitBounds(b, { top: 140, right: 60, bottom: 120, left: 60 }); if (map.getZoom() > maxZ) map.setZoom(maxZ);
+    },
+    marker: (p, html, anchor, z, onClick) => {
+      const m = new N.Marker({ map, position: P(p), zIndex: z || 0, icon: { content: html, anchor: new N.Point(anchor[0], anchor[1]) } });
+      if (onClick) N.Event.addListener(m, 'click', onClick);
+      return { set: q => m.setPosition(P(q)), remove: () => m.setMap(null) };
+    },
+    circle: (p, r, color) => {
+      const c = new N.Circle({ map, center: P(p), radius: r, strokeColor: color, strokeWeight: 1, strokeOpacity: .6, fillColor: color, fillOpacity: .08 });
+      return { set: (q, rr) => { c.setCenter(P(q)); c.setRadius(rr); }, remove: () => c.setMap(null) };
+    },
+    line: (a, b, color) => { const l = new N.Polyline({ map, path: [P(a), P(b)], strokeColor: color, strokeWeight: 3, strokeStyle: 'shortdash' }); return { remove: () => l.setMap(null) }; },
+    popup: (p, el, dy) => { iw.setOptions({ content: el, pixelOffset: new N.Point(0, -dy) }); iw.open(map, P(p)); },
+    closePopup: () => iw.close(),
+    onClick: fn => N.Event.addListener(map, 'click', e => fn(ll(e))),
+    onLong: fn => { N.Event.addListener(map, 'rightclick', e => fn(ll(e))); N.Event.addListener(map, 'longtap', e => fn(ll(e))); },
+  };
 }
-function onErr(e) {
-  $('status').textContent = e.code === 1 ? '위치 권한이 꺼져 있어요' : '위치를 찾지 못했어요';
+function leafletAdapter() {
+  const map = L.map('map', { zoomControl: false }).setView([37.5665, 126.978], 16);
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+  const P = p => [p.lat, p.lng];
+  return {
+    name: 'osm',
+    setView: (p, z) => map.setView(P(p), z),
+    flyTo: (p, z) => map.flyTo(P(p), z),
+    fit: (pts, maxZ) => map.fitBounds(L.latLngBounds(pts.map(P)).pad(.4), { maxZoom: maxZ }),
+    marker: (p, html, anchor, z, onClick) => {
+      const m = L.marker(P(p), { icon: L.divIcon({ className: '', html, iconSize: null, iconAnchor: anchor }), zIndexOffset: z || 0 }).addTo(map);
+      if (onClick) m.on('click', onClick);
+      return { set: q => m.setLatLng(P(q)), remove: () => m.remove() };
+    },
+    circle: (p, r, color) => { const c = L.circle(P(p), { radius: r, color, weight: 1, fillOpacity: .08 }).addTo(map); return { set: (q, rr) => c.setLatLng(P(q)).setRadius(rr), remove: () => c.remove() }; },
+    line: (a, b, color) => { const l = L.polyline([P(a), P(b)], { color, dashArray: '6 6' }).addTo(map); return { remove: () => l.remove() }; },
+    popup: (p, el, dy) => L.popup({ offset: [0, -dy + 6], className: 'lp' }).setLatLng(P(p)).setContent(el).openOn(map),
+    closePopup: () => map.closePopup(),
+    onClick: fn => map.on('click', e => fn({ lat: e.latlng.lat, lng: e.latlng.lng })),
+    onLong: fn => map.on('contextmenu', e => fn({ lat: e.latlng.lat, lng: e.latlng.lng })),
+  };
 }
-if ('geolocation' in navigator) navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
-else $('status').textContent = '이 브라우저는 위치를 지원하지 않아요';
+async function makeMap() {
+  if (NAVER_CLIENT_ID) {
+    try {
+      let failed = false;
+      window.navermap_authFailure = () => { failed = true; toast('네이버 지도 인증에 실패해서 기본 지도로 바꿨어요'); location.hash = 'osm'; location.reload(); };
+      if (location.hash !== '#osm') {
+        await loadJS(`https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(NAVER_CLIENT_ID)}`);
+        if (!failed && window.naver?.maps) return naverAdapter();
+      }
+    } catch (e) {}
+    document.getElementById('map').innerHTML = '';
+  }
+  loadCSS('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
+  await loadJS('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
+  return leafletAdapter();
+}
 
-// 거리
+// ───── 거리·방향 ─────
 function dist(a, b) {
   const R = 6371000, r = Math.PI / 180;
   const dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
@@ -178,31 +234,51 @@ function bearing(a, b) {
   return ['북','북동','동','남동','남','남서','서','북서'][Math.round(deg / 45) % 8];
 }
 
+// ───── 토스트 ─────
+let tTimer;
+function toast(msg, undo) {
+  $('tMsg').textContent = msg;
+  $('tUndo').style.display = undo ? '' : 'none';
+  $('tUndo').onclick = () => { undo(); $('toast').classList.remove('on'); };
+  $('toast').classList.add('on');
+  clearTimeout(tTimer); tTimer = setTimeout(() => $('toast').classList.remove('on'), undo ? 6000 : 2500);
+}
+
+makeMap().then(M => {
+// 내 위치
+let me = null, meMarker = null, meCircle = null, firstFix = true;
+function onPos(p) {
+  me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
+  if (!meMarker) {
+    meCircle = M.circle(me, me.acc, '#1a73e8');
+    meMarker = M.marker(me, '<div class="me"></div>', [9, 9], 1000);
+  } else { meMarker.set(me); meCircle.set(me, me.acc); }
+  $('status').textContent = `정확도 약 ${Math.round(me.acc)}m`;
+  if (firstFix) { M.setView(me, 17); firstFix = false; }
+  renderList();
+}
+function onErr(e) { $('status').textContent = e.code === 1 ? '위치 권한이 꺼져 있어요' : '위치를 찾지 못했어요'; }
+if ('geolocation' in navigator) navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+else $('status').textContent = '이 브라우저는 위치를 지원하지 않아요';
+
 // 마커
-const layer = L.layerGroup().addTo(map);
-const markers = new Map();
-function icon(m) {
-  const c = catOf(m.cat);
-  return L.divIcon({ className: '', html: `<div class="pin" style="background:${c[2]}"><span>${esc(c[1][0])}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28] });
-}
-function popupHtml(m) {
+let markers = new Map();
+const pinHtml = m => { const c = catOf(m.cat); return `<div class="pin" style="background:${c[2]}"><span>${esc(c[1][0])}</span></div>`; };
+function popupEl(m) {
+  const el = document.createElement('div'); el.className = 'pop';
   const d = me ? `<br><small>지금 위치에서 ${bearing(me, m)}쪽 ${fmtD(dist(me, m))}</small>` : '';
-  return `<b>${esc(m.title)}</b> <small>· ${esc(catOf(m.cat)[1])}</small>${m.note ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(m.note)}</div>` : ''}
+  el.innerHTML = `<b>${esc(m.title)}</b> <small>· ${esc(catOf(m.cat)[1])}</small>${m.note ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(m.note)}</div>` : ''}
     <small style="color:#888">${esc(m.addr || '')}${m.addr ? '<br>' : ''}${fmtT(m.t)}</small>${d}
-    <div class="pact"><a class="nv" href="https://map.naver.com/p?c=${m.lng},${m.lat},18,0,0,0,dh" target="_blank" rel="noopener">네이버 지도</a><a class="rv" href="https://map.kakao.com/link/roadview/${m.lat},${m.lng}" target="_blank" rel="noopener">카카오 거리뷰</a><a href="#" data-edit="${esc(m.id)}">수정</a></div>`;
+    <div class="pact"><a class="nv" href="https://map.naver.com/p?c=${m.lng},${m.lat},18,0,0,0,dh" target="_blank" rel="noopener">네이버 지도</a><a class="rv" href="https://map.kakao.com/link/roadview/${m.lat},${m.lng}" target="_blank" rel="noopener">카카오 거리뷰</a><a href="#" class="ed">수정</a></div>`;
+  el.querySelector('.ed').onclick = ev => { ev.preventDefault(); M.closePopup(); openForm(m); };
+  return el;
 }
+const openPopup = m => M.popup(m, popupEl(m), 34);
 function renderMarkers() {
-  layer.clearLayers(); markers.clear();
+  markers.forEach(mk => mk.remove()); markers = new Map();
   if (quiz.on) return;
-  for (const m of memos) {
-    const mk = L.marker([m.lat, m.lng], { icon: icon(m) }).bindPopup(() => popupHtml(m)).addTo(layer);
-    markers.set(m.id, mk);
-  }
+  for (const m of memos) markers.set(m.id, M.marker(m, pinHtml(m), [15, 36], 10, () => openPopup(m)));
 }
-map.on('popupopen', e => {
-  const a = e.popup.getElement().querySelector('[data-edit]');
-  if (a) a.onclick = ev => { ev.preventDefault(); openForm(memos.find(x => x.id === a.dataset.edit)); };
-});
 
 // 목록
 function renderList() {
@@ -224,7 +300,7 @@ $('list').addEventListener('click', e => {
   const it = e.target.closest('.item'); if (!it) return;
   const m = memos.find(x => x.id === it.dataset.id);
   if (innerWidth < 700) $('panel').classList.remove('open');
-  map.flyTo([m.lat, m.lng], 18); setTimeout(() => markers.get(m.id)?.openPopup(), 600);
+  M.flyTo(m, 18); setTimeout(() => openPopup(m), 700);
 });
 $('list').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.click(); });
 $('q').addEventListener('input', renderList);
@@ -246,7 +322,7 @@ function openForm(m, ll) {
   $('fWhere').textContent = m?.addr ? m.addr : `위치 ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}` + (ll?.acc ? ` (정확도 ${Math.round(ll.acc)}m)` : '');
   renderCats();
   $('modal').classList.add('open');
-  setTimeout(() => $('fTitle').focus(), 50);
+  $('fTitle').focus();
 }
 const closeForm = () => $('modal').classList.remove('open');
 $('fCancel').onclick = closeForm;
@@ -287,8 +363,8 @@ $('btnAdd').onclick = () => {
   if (!me) { toast('아직 위치를 못 찾았어요. 지도를 길게 눌러 직접 찍을 수도 있어요.'); return; }
   openForm(null, { ...me });
 };
-map.on('contextmenu', e => { if (!quiz.on) openForm(null, { lat: e.latlng.lat, lng: e.latlng.lng }); });
-$('btnLocate').onclick = () => me ? map.flyTo([me.lat, me.lng], 17) : toast('위치를 찾는 중이에요');
+M.onLong(p => { if (!quiz.on) openForm(null, p); });
+$('btnLocate').onclick = () => me ? M.flyTo(me, 17) : toast('위치를 찾는 중이에요');
 $('btnList').onclick = () => { renderList(); $('panel').classList.add('open'); };
 $('btnClose').onclick = () => $('panel').classList.remove('open');
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeForm(); $('panel').classList.remove('open'); } });
@@ -317,9 +393,10 @@ $('file').onchange = async e => {
 };
 
 // 위치 퀴즈: 메모 이름을 보고 지도에서 그 장소를 찍기
-const quiz = { on: false, cur: null, n: 0, sum: 0, answered: false, layer: L.layerGroup().addTo(map) };
+const quiz = { on: false, cur: null, n: 0, sum: 0, answered: false, items: [] };
+const clearQuiz = () => { quiz.items.forEach(x => x.remove()); quiz.items = []; };
 function nextQ() {
-  quiz.layer.clearLayers(); quiz.answered = false;
+  clearQuiz(); quiz.answered = false;
   const pool = memos.length > 1 ? memos.filter(m => m !== quiz.cur) : memos;
   quiz.cur = pool[Math.floor(Math.random() * pool.length)];
   $('qTitle').textContent = quiz.cur.title;
@@ -329,39 +406,31 @@ function nextQ() {
 $('btnQuiz').onclick = () => {
   if (memos.length < 1) { toast('메모가 있어야 퀴즈를 낼 수 있어요'); return; }
   quiz.on = true; quiz.n = 0; quiz.sum = 0; quiz.cur = null;
-  $('quizbar').classList.add('on'); map.closePopup(); renderMarkers(); nextQ();
+  $('quizbar').classList.add('on'); M.closePopup(); renderMarkers(); nextQ();
 };
 $('qNext').onclick = nextQ;
 $('qEnd').onclick = () => {
-  quiz.on = false; quiz.layer.clearLayers(); $('quizbar').classList.remove('on'); renderMarkers();
+  quiz.on = false; clearQuiz(); $('quizbar').classList.remove('on'); renderMarkers();
   if (quiz.n) toast(`${quiz.n}문제 · 평균 오차 ${fmtD(quiz.sum / quiz.n)}`);
 };
-map.on('click', e => {
+M.onClick(p => {
   if (!quiz.on || quiz.answered) return;
   quiz.answered = true;
-  const m = quiz.cur, d = dist(e.latlng, m);
+  const m = quiz.cur, d = dist(p, m);
   quiz.n++; quiz.sum += d;
   const c = d < 50 ? '#2e9e5b' : d < 300 ? '#e8a400' : '#d93025';
-  L.circleMarker(e.latlng, { radius: 7, color: c, fillOpacity: 1 }).addTo(quiz.layer);
-  L.marker([m.lat, m.lng], { icon: icon(m) }).addTo(quiz.layer);
-  L.polyline([e.latlng, [m.lat, m.lng]], { color: c, dashArray: '6 6' }).addTo(quiz.layer);
-  map.fitBounds(L.latLngBounds([e.latlng, [m.lat, m.lng]]).pad(.5), { maxZoom: 18 });
+  quiz.items.push(M.line(p, m, c));
+  quiz.items.push(M.marker(p, `<div class="dot" style="background:${c}"></div>`, [8, 8], 20));
+  quiz.items.push(M.marker(m, pinHtml(m), [15, 36], 30));
+  M.fit([p, m], 18);
   $('qHint').textContent = (d < 50 ? '정확해요! ' : d < 300 ? '가까워요. ' : '조금 멀어요. ') + `오차 ${fmtD(d)}` + (m.note ? ` — ${m.note.slice(0, 60)}` : '');
 });
 
-// 토스트
-let tTimer;
-function toast(msg, undo) {
-  $('tMsg').textContent = msg;
-  $('tUndo').style.display = undo ? '' : 'none';
-  $('tUndo').onclick = () => { undo(); $('toast').classList.remove('on'); };
-  $('toast').classList.add('on');
-  clearTimeout(tTimer); tTimer = setTimeout(() => $('toast').classList.remove('on'), undo ? 6000 : 2500);
-}
+renderMarkers(); renderList();
+if (memos.length && !me) M.fit(memos, 17);
+});
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-renderMarkers(); renderList();
-if (memos.length && !me) map.fitBounds(L.latLngBounds(memos.map(m => [m.lat, m.lng])).pad(.3), { maxZoom: 17 });
 }
 </script>
 </body>
